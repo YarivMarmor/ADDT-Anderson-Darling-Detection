@@ -6,11 +6,11 @@ ADDT is an open-source Python implementation of the Anderson–Darling Detection
 
 The application examines a sequence of observations by comparing Anderson–Darling-based scores calculated on both sides of successive candidate change points. It visualizes the scores and identifies the point with the largest valid difference.
 
-**Current version:** v0.2.0 — Research Preview
+**Current version:** v0.2.1 — Research Preview
 
 ## Download for Windows
 
-**[Download ADDT.exe — Windows application](https://github.com/YarivMarmor/ADDT-Anderson-Darling-Detection/releases/download/v0.2.0-preview/ADDT.exe)**
+**[Download ADDT.exe — Windows application](https://github.com/YarivMarmor/ADDT-Anderson-Darling-Detection/releases/download/v0.2.1-preview/ADDT.exe)**
 
 The application runs directly on Windows. **No installation of Python, Jupyter, or Microsoft Excel is required.**
 
@@ -131,7 +131,7 @@ Researchers using the methodology are encouraged to cite the original article. T
 
 ## Scientific status and limitations
 
-**Research Preview — version 0.2.0**
+**Research Preview — version 0.2.1**
 
 The current Python implementation deliberately preserves the original Excel/VBA calculation approach, including certain nonstandard formula conventions.
 
@@ -197,4 +197,4 @@ This software is distributed under the MIT License. See the [LICENSE](LICENSE) f
 
 ## Display controls (v0.2.1 preview)
 
-Select Auto or 75–200% using Display size. Fit recalculates the scale for the current window; normal resizing changes the available viewport without repeatedly recalculating font sizes. Use the horizontal and vertical scrollbars on smaller screens. Plot navigation, TXT input, analysis, CSV export and graph export remain available. This preview changes presentation only; the legacy numerical formulas and input transformations are unchanged. Maintainers can download the standalone EXE from a draft release after automated tests. The public release remains unchanged pending acceptance.
+Select Auto or 75–200% using Display size. Fit recalculates the scale for the current window; normal resizing changes the available viewport without repeatedly recalculating font sizes. Use the horizontal and vertical scrollbars on smaller screens. Plot navigation, TXT input, analysis, CSV export and graph export remain available. This preview changes presentation only; the legacy numerical formulas and input transformations are unchanged. The updated standalone EXE passed automated tests and owner acceptance testing and is publicly available.
