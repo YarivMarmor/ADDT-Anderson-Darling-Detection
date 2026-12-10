@@ -2,7 +2,7 @@
 import csv
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, ttk, font as tkfont
 import numpy as np
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
@@ -11,14 +11,38 @@ from add_io import load_values, default_parameters, transform
 
 LABELS=('Normal','Uniform','Exponential')
 
+DISPLAY_SIZES=('Auto','75%','90%','100%','125%','150%','175%','200%')
+BASE_WIDTH,BASE_HEIGHT=1100,760
+
+def auto_scale(width,height):
+    return max(.75,min(2.,width/BASE_WIDTH,height/BASE_HEIGHT))
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('ADDT — Anderson-Darling Detection Tool | Legacy Research Preview')
-        self.geometry('1100x760')
-        self.minsize(790,570)
+        self.title('ADDT v0.2.1 — Anderson-Darling Detection Tool | Legacy Research Preview')
+        self.geometry(f'{min(1600,int(self.winfo_screenwidth()*.94))}x{min(1000,int(self.winfo_screenheight()*.87))}')
+        self.minsize(420,320)
         self.raw=None; self.results=None; self.loaded_path=None
-        bar=ttk.Frame(self,padding=12);bar.pack(fill='x')
+        self.scale=1.; self.display_size=tk.StringVar(value='Auto')
+        self.ui_font=tkfont.Font(self,family='Arial',size=-13)
+        self.style=ttk.Style(self)
+        self._min_width=BASE_WIDTH;self._min_height=BASE_HEIGHT
+        controls=ttk.Frame(self,padding=5);controls.pack(fill='x')
+        ttk.Label(controls,text='Display size').pack(side='left',padx=(0,5))
+        zoom=ttk.Combobox(controls,textvariable=self.display_size,values=DISPLAY_SIZES,state='readonly',width=8)
+        zoom.pack(side='left');zoom.bind('<<ComboboxSelected>>',lambda _e:self.apply_scale())
+        ttk.Button(controls,text='Fit',command=self.fit_display).pack(side='left',padx=5)
+        shell=ttk.Frame(self);shell.pack(fill='both',expand=True)
+        shell.rowconfigure(0,weight=1);shell.columnconfigure(0,weight=1)
+        self.viewport=tk.Canvas(shell,highlightthickness=0,borderwidth=0)
+        sy=ttk.Scrollbar(shell,orient='vertical',command=self.viewport.yview)
+        sx=ttk.Scrollbar(shell,orient='horizontal',command=self.viewport.xview)
+        self.viewport.configure(xscrollcommand=sx.set,yscrollcommand=sy.set)
+        self.viewport.grid(row=0,column=0,sticky='nsew');sy.grid(row=0,column=1,sticky='ns');sx.grid(row=1,column=0,sticky='ew')
+        self.page=ttk.Frame(self.viewport)
+        self.content_window=self.viewport.create_window(0,0,window=self.page,anchor='nw')
+        bar=self.bar=ttk.Frame(self.page,padding=12);bar.pack(fill='x')
         ttk.Button(bar,text='Open TXT data',command=self.open_file).grid(row=0,column=0,padx=5,pady=5)
         self.file_label=ttk.Label(bar,text='No file selected',width=70)
         self.file_label.grid(row=0,column=1,columnspan=5,sticky='w')
@@ -35,15 +59,71 @@ class App(tk.Tk):
         ttk.Button(bar,text='Export CSV',command=self.export_csv).grid(row=2,column=4)
         ttk.Button(bar,text='Save graph',command=self.save_plot).grid(row=2,column=5)
         self.status=tk.StringVar(value='Open a TXT file with one number per line. Legacy VBA formulas retained.')
-        ttk.Label(self,textvariable=self.status,padding=(12,2)).pack(anchor='w')
+        self.status_label=ttk.Label(self.page,textvariable=self.status,padding=(12,2),wraplength=1000);self.status_label.pack(fill='x')
         self.fig=Figure(figsize=(10,5),dpi=100)
         self.ax=self.fig.add_subplot(111)
         self.ax.set_xlabel('Checkpoint');self.ax.set_ylabel('AD score')
         self.ax.grid(alpha=.25)
-        self.canvas=FigureCanvasTkAgg(self.fig,master=self)
+        self.canvas=FigureCanvasTkAgg(self.fig,master=self.page)
         self.canvas.get_tk_widget().pack(fill='both',expand=True,padx=10,pady=3)
-        toolbar=NavigationToolbar2Tk(self.canvas,self,pack_toolbar=False);toolbar.update();toolbar.pack(fill='x')
-        ttk.Label(self,text='Research preview — legacy formula reproduction; not a validated significance test.',padding=10).pack(anchor='w')
+        self.nav=NavigationToolbar2Tk(self.canvas,self.page,pack_toolbar=False);self.nav.update();self.nav.pack(fill='x')
+        self.footer=ttk.Label(self.page,text='Research preview — legacy formula reproduction; not a validated significance test.',padding=10)
+        self.footer.pack(fill='x')
+        self.viewport.bind('<Configure>',self.viewport_changed)
+        for event in ('<MouseWheel>','<Button-4>','<Button-5>'):
+            self.bind(event,self.scroll_view,add='+')
+        self.after_idle(self.fit_display)
+
+    def fit_display(self):
+        self.display_size.set('Auto');self.apply_scale()
+
+    def apply_scale(self):
+        self.update_idletasks()
+        value=self.display_size.get()
+        self.scale=auto_scale(self.viewport.winfo_width(),self.viewport.winfo_height()) if value=='Auto' else float(value.rstrip('%'))/100
+        z=self.scale;px=lambda v:max(1,round(v*z))
+        self.ui_font.configure(size=-max(10,px(13)))
+        for name in ('.','TLabel','TButton','TEntry','TCombobox'):
+            self.style.configure(name,font=self.ui_font)
+        self.style.configure('TButton',padding=(px(7),px(4)))
+        self.option_add('*TCombobox*Listbox.font',self.ui_font)
+        self.bar.configure(padding=px(12))
+        self.status_label.configure(padding=(px(12),px(2)),wraplength=px(1000))
+        self.footer.configure(padding=px(10),wraplength=px(1000))
+        self.canvas.get_tk_widget().configure(width=px(1000),height=px(470))
+        self.update_idletasks()
+        self._min_width=max(px(BASE_WIDTH),self.bar.winfo_reqwidth()+px(20),self.nav.winfo_reqwidth())
+        self._min_height=max(px(BASE_HEIGHT),self.bar.winfo_reqheight()+self.status_label.winfo_reqheight()+self.nav.winfo_reqheight()+self.footer.winfo_reqheight()+px(300))
+        self.layout_content(self.viewport.winfo_width(),self.viewport.winfo_height())
+        self.viewport.xview_moveto(0);self.viewport.yview_moveto(0)
+        self.scale_chart()
+
+    def layout_content(self,width,height):
+        width=max(width,self._min_width);height=max(height,self._min_height)
+        self.viewport.itemconfigure(self.content_window,width=width,height=height)
+        self.viewport.configure(scrollregion=(0,0,width,height))
+
+    def viewport_changed(self,event):
+        self.layout_content(event.width,event.height)
+
+    def scroll_view(self,event):
+        if isinstance(event.widget,(ttk.Entry,ttk.Combobox,tk.Entry,ttk.Scrollbar,tk.Canvas)):
+            return
+        direction=-1 if getattr(event,'num',None)==4 or getattr(event,'delta',0)>0 else 1
+        if event.state & 1:self.viewport.xview_scroll(direction*3,'units')
+        else:self.viewport.yview_scroll(direction*3,'units')
+        return 'break'
+
+    def scale_chart(self):
+        z=self.scale
+        self.ax.xaxis.label.set_size(max(8,10*z))
+        self.ax.yaxis.label.set_size(max(8,10*z))
+        self.ax.title.set_size(max(9,12*z))
+        self.ax.tick_params(labelsize=max(7,9*z))
+        legend=self.ax.get_legend()
+        if legend:
+            for label in legend.get_texts():label.set_fontsize(max(7,9*z))
+        self.fig.tight_layout();self.canvas.draw_idle()
 
     def open_file(self):
         path=filedialog.askopenfilename(title='Select numeric TXT file',filetypes=[('Text files','*.txt'),('All files','*.*')])
@@ -82,7 +162,7 @@ class App(tk.Tk):
             self.ax.axvline(best,color='black',linestyle='--',linewidth=1,alpha=.65,label=f'Peak valid difference: {best}')
             self.ax.axvspan(0,minimum,alpha=.07,color='gray');self.ax.axvspan(n-minimum,n,alpha=.07,color='gray')
             self.ax.set(xlabel='Checkpoint',ylabel='Legacy AD score',title=f'Tracking for {LABELS[mode]} — {self.loaded_path.name}')
-            self.ax.grid(alpha=.22);self.ax.legend(loc='best');self.fig.tight_layout();self.canvas.draw()
+            self.ax.grid(alpha=.22);self.ax.legend(loc='best');self.scale_chart();self.canvas.draw()
             self.status.set(f'{n:,} observations | Peak among valid splits: {best} | AD difference: {diff[peak_idx]:.6f} | Minimum side size: {minimum}')
         except Exception as exc:
             self.status.set('Analysis failed');messagebox.showerror('Analysis error',str(exc))

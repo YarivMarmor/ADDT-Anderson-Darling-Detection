@@ -194,3 +194,7 @@ Braude College of Engineering, Israel
 ## License
 
 This software is distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Display controls (v0.2.1 preview)
+
+Select Auto or 75–200% using Display size. Fit recalculates the scale for the current window; normal resizing changes the available viewport without repeatedly recalculating font sizes. Use the horizontal and vertical scrollbars on smaller screens. Plot navigation, TXT input, analysis, CSV export and graph export remain available. This preview changes presentation only; the legacy numerical formulas and input transformations are unchanged. Maintainers can download the standalone EXE from a draft release after automated tests. The public release remains unchanged pending acceptance.
